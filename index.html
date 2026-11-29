@@ -67,6 +67,7 @@ td.n{text-align:center}
   <div><label>শ্রেণি</label><select id="cls"></select></div>
   <div><label>পড়ে/পড়ে না</label><select id="st"><option>পড়ে</option><option>পড়ে না</option></select></div>
  </div>
+ <div class="row"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--tx);font-size:14px"><input type="checkbox" id="none" style="width:auto"> এই খানায় ০–১৮ বছরের কোনো শিশু নেই</label></div>
  <div class="row">
   <button class="p" id="save">সংরক্ষণ করুন</button>
   <button id="cancel" style="display:none">বাতিল</button>
@@ -137,13 +138,15 @@ $("head").addEventListener("input",autoHH);
 $("dob").addEventListener("input",()=>$("age").value=ageTxt(calcAge($("dob").value)));
 
 function clearForm(full){
- editId=null;
+ editId=null;$("none").checked=false;setNone();
  ["name","dob","age"].forEach(i=>$(i).value="");
  $("cls").value=CLS[0];$("sex").value="ছেলে";$("st").value="পড়ে";
  if(full){["head","fa","ma"].forEach(i=>$(i).value="");$("sch").value="নিজ"}
  $("ft").textContent="নতুন শিশুর তথ্য";$("cancel").style.display="none";
  $("save").textContent="সংরক্ষণ করুন";autoHH();
 }
+function setNone(){const v=$("none").checked;["name","sex","fa","ma","dob","sch","cls","st"].forEach(i=>$(i).disabled=v)}
+$("none").onchange=setNone;
 function renumber(){
  const hs=[...new Set(data.map(r=>r.hh))].sort((a,b)=>a-b),m={};
  hs.forEach((h,i)=>m[h]=i+1);data.forEach(r=>r.hh=m[r.hh]);
@@ -158,9 +161,11 @@ function moveHH(from,to){
  });
 }
 $("save").onclick=()=>{
- const f={head:$("head").value.trim(),name:$("name").value.trim(),sex:$("sex").value,fa:$("fa").value.trim(),ma:$("ma").value.trim(),dob:$("dob").value,sch:$("sch").value,cls:$("cls").value,st:$("st").value};
- if(!f.name){alert("শিশুর নাম লিখুন");return}
- if(!f.dob){alert("জন্ম তারিখ দিন");return}
+ const none=$("none").checked,hd=$("head").value.trim();
+ const f=none?{head:hd,name:"",sex:"",fa:"",ma:"",dob:"",sch:"",cls:"",st:"",none:true}:{head:hd,name:$("name").value.trim(),sex:$("sex").value,fa:$("fa").value.trim(),ma:$("ma").value.trim(),dob:$("dob").value,sch:$("sch").value,cls:$("cls").value,st:$("st").value,none:false};
+ if(none&&!hd){alert("খানাপ্রধানের নাম লিখুন");return}
+ if(!none&&!f.name){alert("শিশুর নাম লিখুন");return}
+ if(!none&&!f.dob){alert("জন্ম তারিখ দিন");return}
  let typed=+en($("hh").value)||0;
  if(editId){
   const o=data.find(x=>x.id===editId),oldHH=o.hh;let join=false;
@@ -170,11 +175,12 @@ $("save").onclick=()=>{
   clearForm(true);
  }else{
   const N=nextHH()-1,m=f.head&&data.find(x=>x.head===f.head);let hh;
+  if(f.none&&m){alert("এই খানা আগেই তালিকায় আছে");return}
   if(m)hh=m.hh;
   else if(!f.head&&typed&&typed<=N){const t=data.find(x=>x.hh===typed);hh=typed;if(t)f.head=t.head}
   else if(typed&&typed<=N){data.forEach(x=>{if(x.hh>=typed)x.hh++});hh=typed}
   else hh=N+1;
-  data.push(Object.assign({id:Date.now(),hh},f));clearForm(false);
+  data.push(Object.assign({id:Date.now(),hh},f));if(!f.none)data=data.filter(x=>!(x.none&&x.hh===hh));clearForm(false);
  }
  renumber();persist();render();autoHH();
 };
@@ -183,9 +189,9 @@ $("cancel").onclick=()=>clearForm(true);
 function edit(id){
  const r=data.find(x=>x.id===id);if(!r)return;
  editId=id;
- $("hh").value=bn(r.hh);$("head").value=r.head;$("name").value=r.name;$("sex").value=r.sex;
+ $("hh").value=bn(r.hh);$("head").value=r.head;$("name").value=r.name;$("sex").value=r.sex||"ছেলে";
  $("fa").value=r.fa;$("ma").value=r.ma;$("dob").value=r.dob;$("age").value=ageTxt(calcAge(r.dob));
- $("sch").value=r.sch;$("cls").value=r.cls;$("st").value=r.st;
+ $("sch").value=r.sch||"নিজ";$("cls").value=r.cls||CLS[0];$("st").value=r.st||"পড়ে";$("none").checked=!!r.none;setNone();
  $("ft").textContent="তথ্য সম্পাদনা";$("cancel").style.display="";$("save").textContent="হালনাগাদ করুন";
  window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -206,6 +212,7 @@ function render(){
  const q=$("q").value.trim().toLowerCase(),fs=$("fsex").value,fa=$("fage").value,fc=$("fcls").value,ft=$("fst").value,fh=$("fsch").value;
  const rows=data.filter(r=>{
   const a=calcAge(r.dob);
+  if(r.none&&(fs||fa!==""||fc||ft||fh))return false;
   if(q&&![r.name,r.head,r.fa,r.ma].join(" ").toLowerCase().includes(q))return false;
   if(fs&&r.sex!==fs)return false;
   if(fa!==""&&(!a||a.y!==+fa))return false;
@@ -215,10 +222,11 @@ function render(){
   return true;
  }).sort((a,b)=>a.hh-b.hh||a.id-b.id);
  const c=f=>bn(rows.filter(f).length);
- $("stats").innerHTML=
-  `<div class="stat">মোট <b>${bn(rows.length)}</b></div><div class="stat">ছেলে <b>${c(r=>r.sex==="ছেলে")}</b></div><div class="stat">মেয়ে <b>${c(r=>r.sex==="মেয়ে")}</b></div><div class="stat">পড়ে <b>${c(r=>r.st==="পড়ে")}</b></div><div class="stat">পড়ে না <b>${c(r=>r.st==="পড়ে না")}</b></div>`;
+ const kids=rows.filter(r=>!r.none),k=f=>bn(kids.filter(f).length);
+ const hhAll=new Set(data.map(r=>r.hh)).size,hhNone=data.filter(r=>r.none).length;
+ $("stats").innerHTML=`<div class="stat">মোট শিশু <b>${bn(kids.length)}</b></div><div class="stat">ছেলে <b>${k(r=>r.sex==="ছেলে")}</b></div><div class="stat">মেয়ে <b>${k(r=>r.sex==="মেয়ে")}</b></div><div class="stat">পড়ে <b>${k(r=>r.st==="পড়ে")}</b></div><div class="stat">পড়ে না <b>${k(r=>r.st==="পড়ে না")}</b></div><div class="stat">মোট খানা <b>${bn(hhAll)}</b></div><div class="stat">শিশুহীন খানা <b>${bn(hhNone)}</b></div>`;
  const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
- $("tb").innerHTML=rows.map((r,i)=>`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.head)}</td><td>${esc(r.name)}</td><td>${r.sex}</td><td>${esc(r.fa)}</td><td>${esc(r.ma)}</td><td>${dateTxt(r.dob)}</td><td>${ageTxt(calcAge(r.dob))}</td><td>${r.sch}</td><td>${r.cls}</td><td>${r.st}</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`).join("")||`<tr><td colspan="13" style="text-align:center;color:var(--mu)">কোনো তথ্য নেই</td></tr>`;
+ $("tb").innerHTML=rows.map((r,i)=>r.none?`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.head)}</td><td colspan="9" style="color:var(--mu)">০–১৮ বছরের কোনো শিশু নেই</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`:`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.head)}</td><td>${esc(r.name)}</td><td>${r.sex}</td><td>${esc(r.fa)}</td><td>${esc(r.ma)}</td><td>${dateTxt(r.dob)}</td><td>${ageTxt(calcAge(r.dob))}</td><td>${r.sch}</td><td>${r.cls}</td><td>${r.st}</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`).join("")||`<tr><td colspan="13" style="text-align:center;color:var(--mu)">কোনো তথ্য নেই</td></tr>`;
  $("heads").innerHTML=[...new Set(data.map(r=>r.head).filter(Boolean))].map(h=>`<option value="${esc(h)}">`).join("");
 }
 $("tb").addEventListener("click",e=>{
@@ -239,7 +247,7 @@ $("rf").onchange=e=>{
   try{
    const arr=JSON.parse(rd.result);if(!Array.isArray(arr))throw 0;
    const ids=new Set(data.map(x=>x.id));let add=0,mp={},mx=nextHH()-1;
-   arr.forEach(r=>{if(r&&r.name&&!ids.has(r.id)){
+   arr.forEach(r=>{if(r&&(r.name||r.none)&&!ids.has(r.id)){
     const m=r.head&&data.find(x=>x.head===r.head);
     if(m)r.hh=m.hh;else{if(!mp[r.hh])mp[r.hh]=++mx;r.hh=mp[r.hh]}
     data.push(r);ids.add(r.id);add++}});

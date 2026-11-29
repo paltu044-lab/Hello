@@ -247,6 +247,7 @@ $("rf").onchange=e=>{
   try{
    const arr=JSON.parse(rd.result);if(!Array.isArray(arr))throw 0;
    const ids=new Set(data.map(x=>x.id));let add=0,mp={},mx=nextHH()-1;
+   arr.sort((x,y)=>((x&&x.hh)||0)-((y&&y.hh)||0));
    arr.forEach(r=>{if(r&&(r.name||r.none)&&!ids.has(r.id)){
     const m=r.head&&data.find(x=>x.head===r.head);
     if(m)r.hh=m.hh;else{if(!mp[r.hh])mp[r.hh]=++mx;r.hh=mp[r.hh]}

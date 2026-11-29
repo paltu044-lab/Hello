@@ -55,7 +55,7 @@ td.n{text-align:center}
 <div class="card noprint">
  <h2 id="ft">নতুন শিশুর তথ্য</h2>
  <div class="grid">
-  <div><label>খানা নম্বর (অটো)</label><input id="hh" inputmode="numeric"></div>
+  <div><label>খানা নম্বর (অটো/বদলানো যায়)</label><input id="hh" inputmode="numeric"></div>
   <div><label>খানাপ্রধানের নাম</label><input id="head" list="heads"><datalist id="heads"></datalist></div>
   <div><label>শিশুর নাম</label><input id="name"></div>
   <div><label>লিঙ্গ</label><select id="sex"><option>ছেলে</option><option>মেয়ে</option></select></div>
@@ -144,13 +144,39 @@ function clearForm(full){
  $("ft").textContent="নতুন শিশুর তথ্য";$("cancel").style.display="none";
  $("save").textContent="সংরক্ষণ করুন";autoHH();
 }
+function renumber(){
+ const hs=[...new Set(data.map(r=>r.hh))].sort((a,b)=>a-b),m={};
+ hs.forEach((h,i)=>m[h]=i+1);data.forEach(r=>r.hh=m[r.hh]);
+}
+function moveHH(from,to){
+ const n=new Set(data.map(r=>r.hh)).size;
+ to=Math.max(1,Math.min(n,to));if(from===to)return;
+ data.forEach(r=>{
+  if(r.hh===from)r.hh=to;
+  else if(from<to&&r.hh>from&&r.hh<=to)r.hh--;
+  else if(from>to&&r.hh>=to&&r.hh<from)r.hh++;
+ });
+}
 $("save").onclick=()=>{
- const r={id:editId||Date.now(),hh:+en($("hh").value)||nextHH(),head:$("head").value.trim(),name:$("name").value.trim(),sex:$("sex").value,fa:$("fa").value.trim(),ma:$("ma").value.trim(),dob:$("dob").value,sch:$("sch").value,cls:$("cls").value,st:$("st").value};
- if(!r.name){alert("শিশুর নাম লিখুন");return}
- if(!r.dob){alert("জন্ম তারিখ দিন");return}
- if(editId){data=data.map(x=>x.id===editId?r:x);clearForm(true)}
- else{data.push(r);clearForm(false)}
- persist();render();
+ const f={head:$("head").value.trim(),name:$("name").value.trim(),sex:$("sex").value,fa:$("fa").value.trim(),ma:$("ma").value.trim(),dob:$("dob").value,sch:$("sch").value,cls:$("cls").value,st:$("st").value};
+ if(!f.name){alert("শিশুর নাম লিখুন");return}
+ if(!f.dob){alert("জন্ম তারিখ দিন");return}
+ let typed=+en($("hh").value)||0;
+ if(editId){
+  const o=data.find(x=>x.id===editId),oldHH=o.hh;let join=false;
+  Object.assign(o,f);
+  if(typed===oldHH&&f.head){const m=data.find(x=>x.id!==editId&&x.head===f.head&&x.hh!==oldHH);if(m){o.hh=m.hh;join=true}}
+  if(!join&&typed&&typed!==oldHH)moveHH(oldHH,typed);
+  clearForm(true);
+ }else{
+  const N=nextHH()-1,m=f.head&&data.find(x=>x.head===f.head);let hh;
+  if(m)hh=m.hh;
+  else if(!f.head&&typed&&typed<=N){const t=data.find(x=>x.hh===typed);hh=typed;if(t)f.head=t.head}
+  else if(typed&&typed<=N){data.forEach(x=>{if(x.hh>=typed)x.hh++});hh=typed}
+  else hh=N+1;
+  data.push(Object.assign({id:Date.now(),hh},f));clearForm(false);
+ }
+ renumber();persist();render();autoHH();
 };
 $("cancel").onclick=()=>clearForm(true);
 
@@ -165,7 +191,7 @@ function edit(id){
 }
 function del(id){
  if(!confirm("এই তথ্য মুছে ফেলবেন?"))return;
- data=data.filter(x=>x.id!==id);persist();render();
+ data=data.filter(x=>x.id!==id);renumber();persist();render();autoHH();
 }
 
 ["q","fsex","fage","fcls","fst","fsch"].forEach(i=>$(i).addEventListener("input",render));
@@ -212,8 +238,12 @@ $("rf").onchange=e=>{
  rd.onload=()=>{
   try{
    const arr=JSON.parse(rd.result);if(!Array.isArray(arr))throw 0;
-   const ids=new Set(data.map(x=>x.id));let add=0;
-   arr.forEach(r=>{if(r&&r.name&&!ids.has(r.id)){data.push(r);ids.add(r.id);add++}});
+   const ids=new Set(data.map(x=>x.id));let add=0,mp={},mx=nextHH()-1;
+   arr.forEach(r=>{if(r&&r.name&&!ids.has(r.id)){
+    const m=r.head&&data.find(x=>x.head===r.head);
+    if(m)r.hh=m.hh;else{if(!mp[r.hh])mp[r.hh]=++mx;r.hh=mp[r.hh]}
+    data.push(r);ids.add(r.id);add++}});
+   renumber();
    persist();render();alert(bn(add)+" টি নতুন তথ্য যোগ হয়েছে");
   }catch(err){alert("ফাইলটি সঠিক ব্যাকআপ ফাইল নয়")}
   e.target.value="";
@@ -221,7 +251,7 @@ $("rf").onchange=e=>{
  rd.readAsText(f);
 };
 if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))}
-clearForm(true);render();
+renumber();persist();clearForm(true);render();
 </script>
 </body>
 </html>

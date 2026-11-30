@@ -57,6 +57,7 @@ td.n{text-align:center}
  <div class="grid">
   <div><label>খানা নম্বর (অটো/বদলানো যায়)</label><input id="hh" inputmode="numeric"></div>
   <div><label>খানাপ্রধানের নাম</label><input id="head" list="heads"><datalist id="heads"></datalist></div>
+  <div><label>পাড়া</label><select id="para"></select></div>
   <div><label>শিশুর নাম</label><input id="name"></div>
   <div><label>লিঙ্গ</label><select id="sex"><option>ছেলে</option><option>মেয়ে</option></select></div>
   <div><label>পিতার নাম</label><input id="fa"></div>
@@ -79,6 +80,7 @@ td.n{text-align:center}
   <h2>ফিল্টার</h2>
   <div class="grid">
    <div><label>খোঁজ (নাম/খানাপ্রধান/পিতা/মাতা)</label><input id="q"></div>
+   <div><label>পাড়া</label><select id="fpara"><option value="">সব</option></select></div>
    <div><label>লিঙ্গ</label><select id="fsex"><option value="">সব</option><option>ছেলে</option><option>মেয়ে</option></select></div>
    <div><label>বয়স (বছর)</label><select id="fage"><option value="">সব</option></select></div>
    <div><label>শ্রেণি</label><select id="fcls"><option value="">সব</option></select></div>
@@ -96,7 +98,7 @@ td.n{text-align:center}
  <h2 class="ptitle" id="pt"></h2>
  <div class="stats" id="stats" style="margin:12px 0"></div>
  <div class="tw"><table>
-  <thead><tr><th>ক্র.</th><th>খানা নং</th><th>খানাপ্রধান</th><th>শিশুর নাম</th><th>লিঙ্গ</th><th>পিতা</th><th>মাতা</th><th>জন্ম তারিখ</th><th>বয়স</th><th>বিদ্যালয়</th><th>শ্রেণি</th><th>পড়ে?</th><th class="act noprint">কাজ</th></tr></thead>
+  <thead><tr><th>ক্র.</th><th>খানা নং</th><th>পাড়া</th><th>খানাপ্রধান</th><th>শিশুর নাম</th><th>লিঙ্গ</th><th>পিতা</th><th>মাতা</th><th>জন্ম তারিখ</th><th>বয়স</th><th>বিদ্যালয়</th><th>শ্রেণি</th><th>পড়ে?</th><th class="act noprint">কাজ</th></tr></thead>
   <tbody id="tb"></tbody>
  </table></div>
 </div>
@@ -105,6 +107,7 @@ td.n{text-align:center}
 <script>
 const KEY="shishu_jorip_v1";
 const CLS=["প্রাক-প্রাথমিক","১ম","২য়","৩য়","৪র্থ","৫ম","৬ষ্ঠ","৭ম","৮ম","৯ম","১০ম","অন্যান্য","প্রযোজ্য নয়"];
+const PARA=["জেলে পাড়া","ত্রিপুরা পাড়া","চৌধুরী পাড়া","চরপাড়া এনায়েতপুর","আজীবর সরদার পাড়া","বারেক স্যার পাড়া","চেয়ারম্যান পাড়া","পশ্চিম পাড়া","মিস্ত্রি জোলা পাড়া","শান্তিনগর পাড়া","স্কুল পাড়া","হঠাৎ পাড়া","মোল্লাবাড়ি পাড়া"];
 const $=id=>document.getElementById(id);
 const bn=s=>String(s).replace(/\d/g,d=>"০১২৩৪৫৬৭৮৯"[d]);
 const en=s=>String(s).replace(/[০-৯]/g,d=>"০১২৩৪৫৬৭৮৯".indexOf(d));
@@ -124,6 +127,7 @@ function calcAge(dob){
 const ageTxt=a=>a?bn(a.y)+" বছর "+bn(a.m)+" মাস":"";
 const dateTxt=d=>{if(!d)return"";const[y,m,dd]=d.split("-");return bn(dd+"/"+m+"/"+y)};
 
+$("para").add(new Option("-- পাড়া বাছুন --",""));PARA.forEach(p=>{$("para").add(new Option(p,p));$("fpara").add(new Option(p,p))});
 CLS.forEach(c=>{$("cls").add(new Option(c,c));$("fcls").add(new Option(c,c))});
 for(let i=0;i<=18;i++)$("fage").add(new Option(bn(i)+" বছর",i));
 
@@ -132,7 +136,7 @@ function autoHH(){
  if(editId)return;
  const h=$("head").value.trim();
  const f=data.find(r=>r.head===h);
- $("hh").value=bn(f&&h?f.hh:nextHH());
+ $("hh").value=bn(f&&h?f.hh:nextHH());if(f&&f.para)$("para").value=f.para;
 }
 $("head").addEventListener("input",autoHH);
 $("dob").addEventListener("input",()=>$("age").value=ageTxt(calcAge($("dob").value)));
@@ -141,7 +145,7 @@ function clearForm(full){
  editId=null;$("none").checked=false;setNone();
  ["name","dob","age"].forEach(i=>$(i).value="");
  $("cls").value=CLS[0];$("sex").value="ছেলে";$("st").value="পড়ে";
- if(full){["head","fa","ma"].forEach(i=>$(i).value="");$("sch").value="নিজ"}
+ if(full){["head","fa","ma"].forEach(i=>$(i).value="");$("para").value="";$("sch").value="নিজ"}
  $("ft").textContent="নতুন শিশুর তথ্য";$("cancel").style.display="none";
  $("save").textContent="সংরক্ষণ করুন";autoHH();
 }
@@ -162,13 +166,14 @@ function moveHH(from,to){
 }
 $("save").onclick=()=>{
  const none=$("none").checked,hd=$("head").value.trim();
- const f=none?{head:hd,name:"",sex:"",fa:"",ma:"",dob:"",sch:"",cls:"",st:"",none:true}:{head:hd,name:$("name").value.trim(),sex:$("sex").value,fa:$("fa").value.trim(),ma:$("ma").value.trim(),dob:$("dob").value,sch:$("sch").value,cls:$("cls").value,st:$("st").value,none:false};
+ const f=none?{head:hd,para:$("para").value,name:"",sex:"",fa:"",ma:"",dob:"",sch:"",cls:"",st:"",none:true}:{head:hd,para:$("para").value,name:$("name").value.trim(),sex:$("sex").value,fa:$("fa").value.trim(),ma:$("ma").value.trim(),dob:$("dob").value,sch:$("sch").value,cls:$("cls").value,st:$("st").value,none:false};
+ if(!f.para){alert("পাড়া বাছুন");return}
  if(none&&!hd){alert("খানাপ্রধানের নাম লিখুন");return}
  if(!none&&!f.name){alert("শিশুর নাম লিখুন");return}
  if(!none&&!f.dob){alert("জন্ম তারিখ দিন");return}
- let typed=+en($("hh").value)||0;
+ let rec,typed=+en($("hh").value)||0;
  if(editId){
-  const o=data.find(x=>x.id===editId),oldHH=o.hh;let join=false;
+  const o=data.find(x=>x.id===editId),oldHH=o.hh;let join=false;rec=o;
   Object.assign(o,f);
   if(typed===oldHH&&f.head){const m=data.find(x=>x.id!==editId&&x.head===f.head&&x.hh!==oldHH);if(m){o.hh=m.hh;join=true}}
   if(!join&&typed&&typed!==oldHH)moveHH(oldHH,typed);
@@ -180,9 +185,9 @@ $("save").onclick=()=>{
   else if(!f.head&&typed&&typed<=N){const t=data.find(x=>x.hh===typed);hh=typed;if(t)f.head=t.head}
   else if(typed&&typed<=N){data.forEach(x=>{if(x.hh>=typed)x.hh++});hh=typed}
   else hh=N+1;
-  data.push(Object.assign({id:Date.now(),hh},f));if(!f.none)data=data.filter(x=>!(x.none&&x.hh===hh));clearForm(false);
+  rec=Object.assign({id:Date.now(),hh},f);data.push(rec);if(!f.none)data=data.filter(x=>!(x.none&&x.hh===hh));clearForm(false);
  }
- renumber();persist();render();autoHH();
+ renumber();data.forEach(x=>{if(x.hh===rec.hh)x.para=f.para});persist();render();autoHH();
 };
 $("cancel").onclick=()=>clearForm(true);
 
@@ -191,7 +196,7 @@ function edit(id){
  editId=id;
  $("hh").value=bn(r.hh);$("head").value=r.head;$("name").value=r.name;$("sex").value=r.sex||"ছেলে";
  $("fa").value=r.fa;$("ma").value=r.ma;$("dob").value=r.dob;$("age").value=ageTxt(calcAge(r.dob));
- $("sch").value=r.sch||"নিজ";$("cls").value=r.cls||CLS[0];$("st").value=r.st||"পড়ে";$("none").checked=!!r.none;setNone();
+ $("sch").value=r.sch||"নিজ";$("cls").value=r.cls||CLS[0];$("st").value=r.st||"পড়ে";$("none").checked=!!r.none;setNone();$("para").value=r.para||"";
  $("ft").textContent="তথ্য সম্পাদনা";$("cancel").style.display="";$("save").textContent="হালনাগাদ করুন";
  window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -200,8 +205,8 @@ function del(id){
  data=data.filter(x=>x.id!==id);renumber();persist();render();autoHH();
 }
 
-["q","fsex","fage","fcls","fst","fsch"].forEach(i=>$(i).addEventListener("input",render));
-$("reset").onclick=()=>{["q","fsex","fage","fcls","fst","fsch"].forEach(i=>$(i).value="");render()};
+["q","fsex","fage","fcls","fst","fsch","fpara"].forEach(i=>$(i).addEventListener("input",render));
+$("reset").onclick=()=>{["q","fsex","fage","fcls","fst","fsch","fpara"].forEach(i=>$(i).value="");render()};
 $("print").onclick=()=>{
  try{localStorage.setItem(KEY+"_t",$("ptitle").value)}catch(e){}
  $("pt").textContent=($("ptitle").value||"শিশু জরিপ");
@@ -209,10 +214,11 @@ $("print").onclick=()=>{
 };
 
 function render(){
- const q=$("q").value.trim().toLowerCase(),fs=$("fsex").value,fa=$("fage").value,fc=$("fcls").value,ft=$("fst").value,fh=$("fsch").value;
+ const q=$("q").value.trim().toLowerCase(),fs=$("fsex").value,fa=$("fage").value,fc=$("fcls").value,ft=$("fst").value,fh=$("fsch").value,fp=$("fpara").value;
  const rows=data.filter(r=>{
   const a=calcAge(r.dob);
   if(r.none&&(fs||fa!==""||fc||ft||fh))return false;
+  if(fp&&r.para!==fp)return false;
   if(q&&![r.name,r.head,r.fa,r.ma].join(" ").toLowerCase().includes(q))return false;
   if(fs&&r.sex!==fs)return false;
   if(fa!==""&&(!a||a.y!==+fa))return false;
@@ -226,7 +232,7 @@ function render(){
  const hhAll=new Set(data.map(r=>r.hh)).size,hhNone=data.filter(r=>r.none).length;
  $("stats").innerHTML=`<div class="stat">মোট শিশু <b>${bn(kids.length)}</b></div><div class="stat">ছেলে <b>${k(r=>r.sex==="ছেলে")}</b></div><div class="stat">মেয়ে <b>${k(r=>r.sex==="মেয়ে")}</b></div><div class="stat">পড়ে <b>${k(r=>r.st==="পড়ে")}</b></div><div class="stat">পড়ে না <b>${k(r=>r.st==="পড়ে না")}</b></div><div class="stat">মোট খানা <b>${bn(hhAll)}</b></div><div class="stat">শিশুহীন খানা <b>${bn(hhNone)}</b></div>`;
  const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
- $("tb").innerHTML=rows.map((r,i)=>r.none?`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.head)}</td><td colspan="9" style="color:var(--mu)">০–১৮ বছরের কোনো শিশু নেই</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`:`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.head)}</td><td>${esc(r.name)}</td><td>${r.sex}</td><td>${esc(r.fa)}</td><td>${esc(r.ma)}</td><td>${dateTxt(r.dob)}</td><td>${ageTxt(calcAge(r.dob))}</td><td>${r.sch}</td><td>${r.cls}</td><td>${r.st}</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`).join("")||`<tr><td colspan="13" style="text-align:center;color:var(--mu)">কোনো তথ্য নেই</td></tr>`;
+ $("tb").innerHTML=rows.map((r,i)=>r.none?`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.para||"")}</td><td>${esc(r.head)}</td><td colspan="9" style="color:var(--mu)">০–১৮ বছরের কোনো শিশু নেই</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`:`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.para||"")}</td><td>${esc(r.head)}</td><td>${esc(r.name)}</td><td>${r.sex}</td><td>${esc(r.fa)}</td><td>${esc(r.ma)}</td><td>${dateTxt(r.dob)}</td><td>${ageTxt(calcAge(r.dob))}</td><td>${r.sch}</td><td>${r.cls}</td><td>${r.st}</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`).join("")||`<tr><td colspan="14" style="text-align:center;color:var(--mu)">কোনো তথ্য নেই</td></tr>`;
  $("heads").innerHTML=[...new Set(data.map(r=>r.head).filter(Boolean))].map(h=>`<option value="${esc(h)}">`).join("");
 }
 $("tb").addEventListener("click",e=>{

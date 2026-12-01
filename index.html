@@ -134,13 +134,19 @@ CLS.forEach(c=>{$("cls").add(new Option(c,c));$("fcls").add(new Option(c,c))});
 for(let i=0;i<=18;i++)$("fage").add(new Option(bn(i)+" বছর",i));
 
 function nextHH(){return data.reduce((m,r)=>Math.max(m,+r.hh||0),0)+1}
+const NM=s=>String(s||"").replace(/\s+/g," ").trim();
+const sameHH=(a,b)=>NM(a.head)===NM(b.head)&&NM(a.fa)===NM(b.fa)&&NM(a.ma)===NM(b.ma);
+function findHH(f,ex){
+ if(!NM(f.head))return null;
+ return data.find(x=>!x.none&&x.hh!==ex&&sameHH(x,f))||data.find(x=>x.none&&x.hh!==ex&&NM(x.head)===NM(f.head))||null;
+}
+function dropNone(){data=data.filter(x=>!(x.none&&data.some(y=>!y.none&&y.hh===x.hh)))}
 function autoHH(){
  if(editId)return;
- const h=$("head").value.trim();
- const f=data.find(r=>r.head===h);
- $("hh").value=bn(f&&h?f.hh:nextHH());if(f&&f.para)$("para").value=f.para;
+ const f=findHH({head:$("head").value,fa:$("fa").value,ma:$("ma").value},-1);
+ $("hh").value=bn(f?f.hh:nextHH());if(f&&f.para)$("para").value=f.para;
 }
-$("head").addEventListener("input",autoHH);
+["head","fa","ma"].forEach(i=>$(i).addEventListener("input",autoHH));
 $("dob").addEventListener("input",()=>$("age").value=ageTxt(calcAge($("dob").value)));
 
 function clearForm(full){
@@ -177,11 +183,15 @@ $("save").onclick=()=>{
  if(editId){
   const o=data.find(x=>x.id===editId),oldHH=o.hh;let join=false;rec=o;
   Object.assign(o,f);
-  if(typed===oldHH&&f.head){const m=data.find(x=>x.id!==editId&&x.head===f.head&&x.hh!==oldHH);if(m){o.hh=m.hh;join=true}}
+  if(typed===oldHH&&!f.none){
+   const mates=data.filter(x=>x.id!==editId&&x.hh===oldHH&&!x.none),stay=!mates.length||mates.some(x=>sameHH(x,f)),m=findHH(f,oldHH);
+   if(m&&(!stay||!mates.length)){o.hh=m.hh;join=true}
+   else if(!stay){o.hh=nextHH();join=true}
+  }
   if(!join&&typed&&typed!==oldHH)moveHH(oldHH,typed);
   clearForm(true);
  }else{
-  const N=nextHH()-1,m=f.head&&data.find(x=>x.head===f.head);let hh;
+  const N=nextHH()-1,m=f.none?data.find(x=>x.none&&NM(x.head)===NM(f.head)):findHH(f,-1);let hh;
   if(f.none&&m){alert("এই খানা আগেই তালিকায় আছে");return}
   if(m)hh=m.hh;
   else if(!f.head&&typed&&typed<=N){const t=data.find(x=>x.hh===typed);hh=typed;if(t)f.head=t.head}
@@ -189,7 +199,7 @@ $("save").onclick=()=>{
   else hh=N+1;
   rec=Object.assign({id:Date.now(),hh},f);data.push(rec);if(!f.none)data=data.filter(x=>!(x.none&&x.hh===hh));clearForm(false);
  }
- renumber();data.forEach(x=>{if(x.hh===rec.hh)x.para=f.para});persist();render();autoHH();
+ dropNone();renumber();data.forEach(x=>{if(x.hh===rec.hh)x.para=f.para});persist();render();autoHH();
 };
 $("cancel").onclick=()=>clearForm(true);
 
@@ -230,11 +240,12 @@ function render(){
   return true;
  }).sort((a,b)=>a.hh-b.hh||a.id-b.id);
  const c=f=>bn(rows.filter(f).length);
+ const bad=new Set();[...new Set(data.map(r=>r.hh))].forEach(h=>{const g=data.filter(r=>r.hh===h&&!r.none);if(g.some(x=>!sameHH(x,g[0])))bad.add(h)});
  const kids=rows.filter(r=>!r.none),k=f=>bn(kids.filter(f).length);
  const hhAll=new Set(data.map(r=>r.hh)).size,hhNone=data.filter(r=>r.none).length;
- $("stats").innerHTML=`<div class="stat">মোট শিশু <b>${bn(kids.length)}</b></div><div class="stat">ছেলে <b>${k(r=>r.sex==="ছেলে")}</b></div><div class="stat">মেয়ে <b>${k(r=>r.sex==="মেয়ে")}</b></div><div class="stat">পড়ে <b>${k(r=>r.st==="পড়ে")}</b></div><div class="stat">পড়ে না <b>${k(r=>r.st==="পড়ে না")}</b></div><div class="stat">মোট খানা <b>${bn(hhAll)}</b></div><div class="stat">শিশুহীন খানা <b>${bn(hhNone)}</b></div>`;
+ $("stats").innerHTML=`<div class="stat">মোট শিশু <b>${bn(kids.length)}</b></div><div class="stat">ছেলে <b>${k(r=>r.sex==="ছেলে")}</b></div><div class="stat">মেয়ে <b>${k(r=>r.sex==="মেয়ে")}</b></div><div class="stat">পড়ে <b>${k(r=>r.st==="পড়ে")}</b></div><div class="stat">পড়ে না <b>${k(r=>r.st==="পড়ে না")}</b></div><div class="stat">মোট খানা <b>${bn(hhAll)}</b></div><div class="stat">শিশুহীন খানা <b>${bn(hhNone)}</b></div>${bad.size?'<div class="stat noprint">⚠ ভিন্ন পিতা/মাতার শিশু আছে এমন খানা <b>'+bn(bad.size)+'</b></div>':''}`;
  const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
- $("tb").innerHTML=rows.map((r,i)=>r.none?`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.para||"")}</td><td>${esc(r.head)}</td><td colspan="9" style="color:var(--mu)">০–১৮ বছরের কোনো শিশু নেই</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`:`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}</td><td>${esc(r.para||"")}</td><td>${esc(r.head)}</td><td>${esc(r.name)}</td><td>${r.sex}</td><td>${esc(r.fa)}</td><td>${esc(r.ma)}</td><td>${dateTxt(r.dob)}</td><td>${ageTxt(calcAge(r.dob))}</td><td>${r.sch}</td><td>${r.cls}</td><td>${r.st}</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`).join("")||`<tr><td colspan="14" style="text-align:center;color:var(--mu)">কোনো তথ্য নেই</td></tr>`;
+ $("tb").innerHTML=rows.map((r,i)=>r.none?`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}${bad.has(r.hh)?' <span class="noprint" title="এই খানায় ভিন্ন পিতা/মাতার শিশু আছে">⚠</span>':''}</td><td>${esc(r.para||"")}</td><td>${esc(r.head)}</td><td colspan="9" style="color:var(--mu)">০–১৮ বছরের কোনো শিশু নেই</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`:`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}${bad.has(r.hh)?' <span class="noprint" title="এই খানায় ভিন্ন পিতা/মাতার শিশু আছে">⚠</span>':''}</td><td>${esc(r.para||"")}</td><td>${esc(r.head)}</td><td>${esc(r.name)}</td><td>${r.sex}</td><td>${esc(r.fa)}</td><td>${esc(r.ma)}</td><td>${dateTxt(r.dob)}</td><td>${ageTxt(calcAge(r.dob))}</td><td>${r.sch}</td><td>${r.cls}</td><td>${r.st}</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`).join("")||`<tr><td colspan="14" style="text-align:center;color:var(--mu)">কোনো তথ্য নেই</td></tr>`;
  $("heads").innerHTML=[...new Set(data.map(r=>r.head).filter(Boolean))].map(h=>`<option value="${esc(h)}">`).join("");
 }
 $("tb").addEventListener("click",e=>{
@@ -257,10 +268,10 @@ $("rf").onchange=e=>{
    const ids=new Set(data.map(x=>x.id));let add=0,mp={},mx=nextHH()-1;
    arr.sort((x,y)=>((x&&x.hh)||0)-((y&&y.hh)||0));
    arr.forEach(r=>{if(r&&(r.name||r.none)&&!ids.has(r.id)){
-    const m=r.head&&data.find(x=>x.head===r.head);
+    const m=r.none?data.find(x=>x.none&&NM(x.head)===NM(r.head)):findHH(r,-1);
     if(m)r.hh=m.hh;else{if(!mp[r.hh])mp[r.hh]=++mx;r.hh=mp[r.hh]}
     data.push(r);ids.add(r.id);add++}});
-   renumber();
+   dropNone();renumber();
    persist();render();alert(bn(add)+" টি নতুন তথ্য যোগ হয়েছে");
   }catch(err){alert("ফাইলটি সঠিক ব্যাকআপ ফাইল নয়")}
   e.target.value="";

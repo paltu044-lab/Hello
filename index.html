@@ -66,9 +66,9 @@ td.n{text-align:center}
   <div><label>মাতার নাম</label><input id="ma"></div>
   <div><label>জন্ম তারিখ</label><input id="dob" type="date"></div>
   <div><label>বয়স (অটো)</label><input id="age" readonly></div>
-  <div><label>বিদ্যালয়</label><select id="sch"><option>নিজ</option><option>অন্য</option></select></div>
+  <div><label>বিদ্যালয়</label><select id="sch"><option>নিজ</option><option>অন্য</option><option>প্রযোজ্য নয়</option></select></div>
   <div><label>শ্রেণি</label><select id="cls"></select></div>
-  <div><label>পড়ে/পড়ে না</label><select id="st"><option>পড়ে</option><option>পড়ে না</option></select></div>
+  <div><label>পড়ে/পড়ে না</label><select id="st"><option>পড়ে</option><option>পড়ে না</option><option>প্রযোজ্য নয়</option></select></div>
  </div>
  <div class="row"><label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--tx);font-size:14px"><input type="checkbox" id="none" style="width:auto"> এই খানায় ০–১৮ বছরের কোনো শিশু নেই</label></div>
  <div class="row">
@@ -86,8 +86,8 @@ td.n{text-align:center}
    <div><label>লিঙ্গ</label><select id="fsex"><option value="">সব</option><option>ছেলে</option><option>মেয়ে</option></select></div>
    <div><label>বয়স (বছর)</label><select id="fage"><option value="">সব</option></select></div>
    <div><label>শ্রেণি</label><select id="fcls"><option value="">সব</option></select></div>
-   <div><label>পড়ে/পড়ে না</label><select id="fst"><option value="">সব</option><option>পড়ে</option><option>পড়ে না</option></select></div>
-   <div><label>বিদ্যালয়</label><select id="fsch"><option value="">সব</option><option>নিজ</option><option>অন্য</option></select></div>
+   <div><label>পড়ে/পড়ে না</label><select id="fst"><option value="">সব</option><option>পড়ে</option><option>পড়ে না</option><option>প্রযোজ্য নয়</option></select></div>
+   <div><label>বিদ্যালয়</label><select id="fsch"><option value="">সব</option><option>নিজ</option><option>অন্য</option><option>প্রযোজ্য নয়</option></select></div>
   </div>
   <div class="row">
    <button id="reset">ফিল্টার মুছুন</button>
@@ -243,7 +243,7 @@ function render(){
  const bad=new Set();[...new Set(data.map(r=>r.hh))].forEach(h=>{const g=data.filter(r=>r.hh===h&&!r.none);if(g.some(x=>!sameHH(x,g[0])))bad.add(h)});
  const kids=rows.filter(r=>!r.none),k=f=>bn(kids.filter(f).length);
  const hhAll=new Set(data.map(r=>r.hh)).size,hhNone=data.filter(r=>r.none).length;
- $("stats").innerHTML=`<div class="stat">মোট শিশু <b>${bn(kids.length)}</b></div><div class="stat">ছেলে <b>${k(r=>r.sex==="ছেলে")}</b></div><div class="stat">মেয়ে <b>${k(r=>r.sex==="মেয়ে")}</b></div><div class="stat">পড়ে <b>${k(r=>r.st==="পড়ে")}</b></div><div class="stat">পড়ে না <b>${k(r=>r.st==="পড়ে না")}</b></div><div class="stat">মোট খানা <b>${bn(hhAll)}</b></div><div class="stat">শিশুহীন খানা <b>${bn(hhNone)}</b></div>${bad.size?'<div class="stat noprint">⚠ ভিন্ন পিতা/মাতার শিশু আছে এমন খানা <b>'+bn(bad.size)+'</b></div>':''}`;
+ $("stats").innerHTML=`<div class="stat">মোট শিশু <b>${bn(kids.length)}</b></div><div class="stat">ছেলে <b>${k(r=>r.sex==="ছেলে")}</b></div><div class="stat">মেয়ে <b>${k(r=>r.sex==="মেয়ে")}</b></div><div class="stat">পড়ে <b>${k(r=>r.st==="পড়ে")}</b></div><div class="stat">পড়ে না <b>${k(r=>r.st==="পড়ে না")}</b></div><div class="stat">পড়া প্রযোজ্য নয় <b>${k(r=>r.st==="প্রযোজ্য নয়")}</b></div><div class="stat">মোট খানা <b>${bn(hhAll)}</b></div><div class="stat">শিশুহীন খানা <b>${bn(hhNone)}</b></div>${bad.size?'<div class="stat noprint">⚠ ভিন্ন পিতা/মাতার শিশু আছে এমন খানা <b>'+bn(bad.size)+'</b></div>':''}`;
  const esc=s=>String(s).replace(/[&<>"]/g,m=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[m]));
  $("tb").innerHTML=rows.map((r,i)=>r.none?`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}${bad.has(r.hh)?' <span class="noprint" title="এই খানায় ভিন্ন পিতা/মাতার শিশু আছে">⚠</span>':''}</td><td>${esc(r.para||"")}</td><td>${esc(r.head)}</td><td colspan="9" style="color:var(--mu)">০–১৮ বছরের কোনো শিশু নেই</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`:`<tr><td class="n">${bn(i+1)}</td><td class="n">${bn(r.hh)}${bad.has(r.hh)?' <span class="noprint" title="এই খানায় ভিন্ন পিতা/মাতার শিশু আছে">⚠</span>':''}</td><td>${esc(r.para||"")}</td><td>${esc(r.head)}</td><td>${esc(r.name)}</td><td>${r.sex}</td><td>${esc(r.fa)}</td><td>${esc(r.ma)}</td><td>${dateTxt(r.dob)}</td><td>${ageTxt(calcAge(r.dob))}</td><td>${r.sch}</td><td>${r.cls}</td><td>${r.st}</td><td class="act noprint"><button data-e="${r.id}">এডিট</button> <button class="d" data-d="${r.id}">মুছুন</button></td></tr>`).join("")||`<tr><td colspan="14" style="text-align:center;color:var(--mu)">কোনো তথ্য নেই</td></tr>`;
  $("heads").innerHTML=[...new Set(data.map(r=>r.head).filter(Boolean))].map(h=>`<option value="${esc(h)}">`).join("");
